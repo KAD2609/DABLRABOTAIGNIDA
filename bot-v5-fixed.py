@@ -1,5 +1,6 @@
 import asyncio
 import csv
+import html
 import logging
 import sqlite3
 from typing import Optional, Tuple
@@ -23,21 +24,21 @@ BOT_TOKEN = "9028289326:AAHI0m5DtfRVFYZHdSDwd8Z0dVrxEQ1q-uc"
 ADMIN_IDS = [8510435237, 7265243771]  # Впишите сюда ваш цифровой Telegram ID (узнать у @userinfobot)
 
 INFO_TEXT = (
-    "✨ **LE BAL «ABONDANCE FLORALE»** ✨\n"
-    "*«Бал во французской: 95 лет истории и традиций»*\n\n"
-    "**Что вас ждёт (без спойлеров!):**\n"
-    "🏛 **95-летие гимназии «Французская»:** путешествие сквозь страницы нашей истории, "
+    "✨ <b>LE BAL «ABONDANCE FLORALE»</b> ✨\n"
+    "<i>«Бал во французской: 95 лет истории и традиций»</i>\n\n"
+    "<b>Что вас ждёт (без спойлеров!):</b>\n"
+    "🏛 <b>95-летие гимназии «Французская»:</b> путешествие сквозь страницы нашей истории, "
     "объединяющее поколения учеников, педагогов и выпускников.\n"
-    "💃 **Танцевальная программа:** от торжественных классических выходов и вальса до энергичных общих танцев.\n"
-    "📖 **Литературная часть:** погружение в эпоху утончённых литературных салонов начала XIX века — время, "
+    "💃 <b>Танцевальная программа:</b> от торжественных классических выходов и вальса до энергичных общих танцев.\n"
+    "📖 <b>Литературная часть:</b> погружение в эпоху утончённых литературных салонов начала XIX века — время, "
     "когда за историческими событиями всегда стояли живые чувства, мечты и личные истории людей. "
     "Вас ждёт художественное чтение лирической поэзии, которое свяжет музыку и танец в единую историю о красоте человеческой души.\n\n"
-    "📅 **Дата и время:** уточняются (следите за анонсами в боте!)\n\n"
-    "👗 **Дресс-код:**\n"
-    "• **Для дам:** элегантные вечерние или бальные платья.\n"
-    "• **Для кавалеров:** классический стиль — белая рубашка, чёрные брюки и туфли (приветствуются пиджак, бабочка или галстук).\n\n"
-    "🎨 **Цветовая гамма вечера:**\n"
-    "Нежные пастельные оттенки: **кремовый, пыльная роза, нежно-голубой, персиковый и шампань**.\n\n"
+    "📅 <b>Дата и время:</b> уточняются (следите за анонсами в боте!)\n\n"
+    "👗 <b>Дресс-код:</b>\n"
+    "• <b>Для дам:</b> элегантные вечерние или бальные платья.\n"
+    "• <b>Для кавалеров:</b> классический стиль — белая рубашка, чёрные брюки и туфли (приветствуются пиджак, бабочка или галстук).\n\n"
+    "🎨 <b>Цветовая гамма вечера:</b>\n"
+    "Нежные пастельные оттенки: <b>кремовый, пыльная роза, нежно-голубой, персиковый и шампань</b>.\n\n"
     "❓ По всем вопросам обращайтесь к организаторам: @khenessy @myaunikitos"
 )
 # =============================================
@@ -63,6 +64,22 @@ cursor.execute("""
     )
 """)
 conn.commit()
+
+
+def esc(text: Optional[str]) -> str:
+    return html.escape(str(text)) if text is not None else ""
+
+
+async def send_long_html(message: Message, lines: list[str]):
+    chunk = ""
+    for line in lines:
+        if len(chunk) + len(line) + 1 > 4000:
+            await message.answer(chunk, parse_mode="HTML")
+            chunk = line
+        else:
+            chunk = f"{chunk}\n{line}" if chunk else line
+    if chunk:
+        await message.answer(chunk, parse_mode="HTML")
 
 
 def clean_duplicates():
@@ -144,7 +161,7 @@ def delete_user_record(user_id: int) -> Tuple[Optional[tuple], Optional[tuple]]:
 async def notify_admins(text: str):
     for admin_id in ADMIN_IDS:
         try:
-            await bot.send_message(admin_id, text, parse_mode="Markdown")
+            await bot.send_message(admin_id, text, parse_mode="HTML")
         except Exception as e:
             logging.warning(f"Не удалось отправить уведомление админу {admin_id}: {e}")
 
@@ -251,7 +268,7 @@ def format_profile_card(user: tuple) -> str:
     if partner_id:
         partner = get_user(partner_id)
         if partner:
-            pair_info = f"В паре с **{partner[3]}** ({partner[4]} кл., {partner[1]})"
+            pair_info = f"В паре с <b>{esc(partner[3])}</b> ({esc(partner[4])} кл., {esc(partner[1])})"
         else:
             pair_info = "Есть пара"
     elif status == "Есть пара":
@@ -260,12 +277,12 @@ def format_profile_card(user: tuple) -> str:
         pair_info = "Ищу пару"
 
     return (
-        f"👤 **Ваша анкета участника**\n\n"
-        f"• Статус: {icon} {role}\n"
-        f"• Имя: **{name}**\n"
-        f"• Класс: {grade}\n"
+        f"👤 <b>Ваша анкета участника</b>\n\n"
+        f"• Статус: {icon} {esc(role)}\n"
+        f"• Имя: <b>{esc(name)}</b>\n"
+        f"• Класс: {esc(grade)}\n"
         f"• Пара: {pair_info}\n"
-        f"• Контакт: {contact}"
+        f"• Контакт: {esc(contact)}"
     )
 
 
@@ -282,7 +299,7 @@ async def cmd_start(message: Message, state: FSMContext):
 
 @router.message(F.text == "Информация")
 async def cmd_info(message: Message):
-    await message.answer(INFO_TEXT, parse_mode="Markdown")
+    await message.answer(INFO_TEXT, parse_mode="HTML")
 
 
 @router.message(F.text == "👤 Моя анкета")
@@ -301,7 +318,7 @@ async def cmd_my_profile(message: Message, state: FSMContext):
             [InlineKeyboardButton(text="🔄 Сбросить и заполнить заново", callback_data="reset_profile_ask")]
         ]
     )
-    await message.answer(format_profile_card(user), reply_markup=kb, parse_mode="Markdown")
+    await message.answer(format_profile_card(user), reply_markup=kb, parse_mode="HTML")
 
 
 @router.callback_query(F.data == "reset_profile_ask")
@@ -315,7 +332,7 @@ async def cb_reset_profile_ask(callback: CallbackQuery):
     if user[6]:
         partner = get_user(user[6])
         if partner:
-            warn = f"\n⚠️ Вы сейчас в паре с **{partner[3]}** — при сбросе пара будет разорвана."
+            warn = f"\n⚠️ Вы сейчас в паре с <b>{esc(partner[3])}</b> — при сбросе пара будет разорвана."
 
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -328,7 +345,7 @@ async def cb_reset_profile_ask(callback: CallbackQuery):
     await callback.message.edit_text(
         f"Вы уверены, что хотите удалить текущую анкету и пройти регистрацию заново?{warn}",
         reply_markup=kb,
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
     await callback.answer()
 
@@ -345,7 +362,7 @@ async def cb_reset_profile_cancel(callback: CallbackQuery):
             [InlineKeyboardButton(text="🔄 Сбросить и заполнить заново", callback_data="reset_profile_ask")]
         ]
     )
-    await callback.message.edit_text(format_profile_card(user), reply_markup=kb, parse_mode="Markdown")
+    await callback.message.edit_text(format_profile_card(user), reply_markup=kb, parse_mode="HTML")
     await callback.answer()
 
 
@@ -356,15 +373,15 @@ async def cb_reset_profile_confirm(callback: CallbackQuery, state: FSMContext):
         try:
             await bot.send_message(
                 partner[0],
-                f"ℹ️ Участник **{user[3]}** ({user[4]} кл.) сбросил(а) свою анкету. "
+                f"ℹ️ Участник <b>{esc(user[3])}</b> ({esc(user[4])} кл.) сбросил(а) свою анкету. "
                 f"Ваша привязка к паре снята — вы можете выбрать партнёра заново в меню.",
                 reply_markup=get_main_menu(partner[0]),
-                parse_mode="Markdown",
+                parse_mode="HTML",
             )
         except Exception:
             pass
     if user:
-        await notify_admins(f"🔄 Участник **{user[3]}** ({user[4]} кл.) сбросил анкету для перезаписи.")
+        await notify_admins(f"🔄 Участник <b>{esc(user[3])}</b> ({esc(user[4])} кл.) сбросил анкету для перезаписи.")
 
     await callback.message.delete()
     await state.set_state(RegState.role)
@@ -382,9 +399,9 @@ async def start_reg(message: Message, state: FSMContext):
     if existing:
         await message.answer(
             "⛔ Вы уже зарегистрированы на бал! Повторная регистрация запрещена.\n"
-            "Посмотреть свои данные или перезаписать анкету можно в разделе **«👤 Моя анкета»**.",
+            "Посмотреть свои данные или перезаписать анкету можно в разделе <b>«👤 Моя анкета»</b>.",
             reply_markup=get_main_menu(message.from_user.id),
-            parse_mode="Markdown",
+            parse_mode="HTML",
         )
         return
 
@@ -397,9 +414,9 @@ async def process_role(message: Message, state: FSMContext):
     await state.update_data(role=message.text)
     await state.set_state(RegState.full_name)
     await message.answer(
-        "Введите ваши **Фамилию и Имя**:",
+        "Введите ваши <b>Фамилию и Имя</b>:",
         reply_markup=ReplyKeyboardRemove(),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
 
@@ -437,9 +454,9 @@ async def process_pair(message: Message, state: FSMContext):
         await state.set_state(RegState.manual_contact)
         await message.answer(
             "У вашего аккаунта не задан @username в настройках Telegram.\n"
-            "Напишите, пожалуйста, ваш **@username** или **номер телефона / ссылку ВК**, чтобы с вами могли связаться:",
+            "Напишите, пожалуйста, ваш <b>@username</b> или <b>номер телефона / ссылку ВК</b>, чтобы с вами могли связаться:",
             reply_markup=ReplyKeyboardRemove(),
-            parse_mode="Markdown",
+            parse_mode="HTML",
         )
 
 
@@ -483,14 +500,14 @@ async def after_contact_ready(message: Message, state: FSMContext, contact: str)
         if candidates:
             prompt = (
                 f"Выберите вашего партнёра из списка зарегистрированных ({needed_role.lower()} с парой).\n"
-                f"Если партнёр ещё не прошёл регистрацию, нажмите **«Здесь нет моего партнёра»**:"
+                f"Если партнёр ещё не прошёл регистрацию, нажмите <b>«Здесь нет моего партнёра»</b>:"
             )
         else:
             prompt = (
                 "Пока никто из свободных партнёров со статусом «Есть пара» не зарегистрировался.\n"
-                "Нажмите **«Здесь нет моего партнёра»**, а когда ваш партнёр пройдёт регистрацию, он сможет выбрать вас в списке:"
+                "Нажмите <b>«Здесь нет моего партнёра»</b>, а когда ваш партнёр пройдёт регистрацию, он сможет выбрать вас в списке:"
             )
-        await message.answer(prompt, reply_markup=kb, parse_mode="Markdown")
+        await message.answer(prompt, reply_markup=kb, parse_mode="HTML")
 
 
 @router.callback_query(RegState.choose_partner, F.data.startswith("pick_partner:"))
@@ -528,10 +545,10 @@ async def reg_pick_partner(callback: CallbackQuery, state: FSMContext):
     try:
         await bot.send_message(
             partner_id,
-            f"💑 **У вас сформирована пара на бал!**\n\n"
-            f"{icon} **{data['full_name']}** ({data['grade']} кл., {contact}) указал(а) вас как свою пару.",
+            f"💑 <b>У вас сформирована пара на бал!</b>\n\n"
+            f"{icon} <b>{esc(data['full_name'])}</b> ({esc(data['grade'])} кл., {esc(contact)}) указал(а) вас как свою пару.",
             reply_markup=unlink_inline_kb(user_id),
-            parse_mode="Markdown",
+            parse_mode="HTML",
         )
     except Exception as e:
         logging.warning(f"Не удалось уведомить партнёра {partner_id}: {e}")
@@ -551,41 +568,41 @@ async def finish_registration(
     await state.clear()
 
     if partner_user:
-        pair_line = f"В паре с **{partner_user[3]}** ({partner_user[4]} кл.)"
+        pair_line = f"В паре с <b>{esc(partner_user[3])}</b> ({esc(partner_user[4])} кл.)"
         extra_msg = "\n\n💑 Ваша полноценная пара создана и отображается в списках бала!"
     elif data["pair_status"] == "Есть пара":
         pair_line = "Есть пара (ожидаем регистрацию партнёра)"
         extra_msg = (
             "\n\n⏳ Напомните вашему партнёру зарегистрироваться в боте и выбрать вас из списка "
-            "(либо позже нажмите **«🔗 Привязать партнёра»** в меню)."
+            "(либо позже нажмите <b>«🔗 Привязать партнёра»</b> в меню)."
         )
     else:
         pair_line = "Ищу пару"
         target = "свободных кавалеров" if data["role"] == "Дама" else "свободных дам"
         extra_msg = (
-            f"\n\n💡 В меню появилась кнопка **«💃🕺 Найти пару»** (список {target}) "
-            f"и кнопка **«✅ Я нашёл(ла) пару»**."
+            f"\n\n💡 В меню появилась кнопка <b>«💃🕺 Найти пару»</b> (список {target}) "
+            f"и кнопка <b>«✅ Я нашёл(ла) пару»</b>."
         )
 
     await message.answer(
-        f"✅ **Регистрация завершена!**\n\n"
-        f"• Статус: {data['role']}\n"
-        f"• Имя: {data['full_name']}\n"
-        f"• Класс: {data['grade']}\n"
+        f"✅ <b>Регистрация завершена!</b>\n\n"
+        f"• Статус: {esc(data['role'])}\n"
+        f"• Имя: {esc(data['full_name'])}\n"
+        f"• Класс: {esc(data['grade'])}\n"
         f"• Пара: {pair_line}\n"
-        f"• Контакт: {contact}"
+        f"• Контакт: {esc(contact)}"
         f"{extra_msg}",
         reply_markup=get_main_menu(uid),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
     icon = "🎩" if data["role"] == "Кавалер" else "👗"
     admin_text = (
-        f"🆕 **Новая регистрация на бал!**\n\n"
-        f"{icon} **{data['full_name']}** ({data['role']}, {data['grade']} кл.)\n"
+        f"🆕 <b>Новая регистрация на бал!</b>\n\n"
+        f"{icon} <b>{esc(data['full_name'])}</b> ({esc(data['role'])}, {esc(data['grade'])} кл.)\n"
         f"• Пара: {pair_line}\n"
-        f"• Контакт: {contact}\n"
-        f"• ID: `{uid}`"
+        f"• Контакт: {esc(contact)}\n"
+        f"• ID: <code>{uid}</code>"
     )
     await notify_admins(admin_text)
 
@@ -612,12 +629,12 @@ async def find_pair(message: Message):
         await message.answer(f"Пока нет анкет в категории «{title}». Загляните немного позже!")
         return
 
-    lines = [f"✨ **{title} (ищут пару):**\n"]
+    lines = [f"✨ <b>{title} (ищут пару):</b>\n"]
     for idx, (name, grade, contact) in enumerate(candidates, 1):
-        lines.append(f"{idx}. **{name}** ({grade} кл.) — {contact}")
+        lines.append(f"{idx}. <b>{esc(name)}</b> ({esc(grade)} кл.) — {esc(contact)}")
 
     lines.append("\nНажмите на @username, чтобы написать и договориться о паре.")
-    await message.answer("\n".join(lines), parse_mode="Markdown")
+    await send_long_html(message, lines)
 
 
 @router.message(F.text.in_(["✅ Я нашёл(ла) пару", "🔗 Привязать партнёра"]))
@@ -672,12 +689,12 @@ async def manual_link_confirm(callback: CallbackQuery, state: FSMContext):
         conn.commit()
         await callback.message.delete()
         await callback.message.answer(
-            "✅ Ваш статус обновлён на **«Есть пара»** (анкета убрана из поиска свободных).\n"
+            "✅ Ваш статус обновлён на <b>«Есть пара»</b> (анкета убрана из поиска свободных).\n"
             "Когда ваш партнёр зарегистрируется, он сможет привязать вас!",
             reply_markup=get_main_menu(user[0]),
-            parse_mode="Markdown",
+            parse_mode="HTML",
         )
-        await notify_admins(f"🔄 Участник **{user[3]}** ({user[4]} кл.) сменил статус на «Есть пара» (без привязки).")
+        await notify_admins(f"🔄 Участник <b>{esc(user[3])}</b> ({esc(user[4])} кл.) сменил статус на «Есть пара» (без привязки).")
         await callback.answer()
         return
 
@@ -690,19 +707,19 @@ async def manual_link_confirm(callback: CallbackQuery, state: FSMContext):
     link_partners(user[0], partner_id)
     await callback.message.delete()
     await callback.message.answer(
-        f"💑 Отлично! Вы и **{partner[3]}** ({partner[4]} кл.) теперь записаны как пара на бал!",
+        f"💑 Отлично! Вы и <b>{esc(partner[3])}</b> ({esc(partner[4])} кл.) теперь записаны как пара на бал!",
         reply_markup=get_main_menu(user[0]),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
     icon = "🎩" if user[2] == "Кавалер" else "👗"
     try:
         await bot.send_message(
             partner_id,
-            f"💑 **У вас сформирована пара на бал!**\n\n"
-            f"{icon} **{user[3]}** ({user[4]} кл., {user[1]}) указал(а) вас как свою пару.",
+            f"💑 <b>У вас сформирована пара на бал!</b>\n\n"
+            f"{icon} <b>{esc(user[3])}</b> ({esc(user[4])} кл., {esc(user[1])}) указал(а) вас как свою пару.",
             reply_markup=unlink_inline_kb(user[0]),
-            parse_mode="Markdown",
+            parse_mode="HTML",
         )
         await bot.send_message(
             partner_id,
@@ -713,8 +730,8 @@ async def manual_link_confirm(callback: CallbackQuery, state: FSMContext):
         logging.warning(f"Не удалось уведомить партнёра {partner_id}: {e}")
 
     await notify_admins(
-        f"💑 **Сформирована новая пара!**\n"
-        f"• {user[3]} ({user[4]} кл.) + {partner[3]} ({partner[4]} кл.)"
+        f"💑 <b>Сформирована новая пара!</b>\n"
+        f"• {esc(user[3])} ({esc(user[4])} кл.) + {esc(partner[3])} ({esc(partner[4])} кл.)"
     )
     await callback.answer("Пара создана!")
 
@@ -742,15 +759,15 @@ async def cb_unlink_self(callback: CallbackQuery):
         try:
             await bot.send_message(
                 initiator_id,
-                f"⚠️ Участник **{victim[3]}** ({victim[4]} кл.) отменил(а) привязку пары.\n"
+                f"⚠️ Участник <b>{esc(victim[3])}</b> ({esc(victim[4])} кл.) отменил(а) привязку пары.\n"
                 f"Вы снова можете выбрать партнёра в меню.",
                 reply_markup=get_main_menu(initiator_id),
-                parse_mode="Markdown",
+                parse_mode="HTML",
             )
         except Exception:
             pass
         await notify_admins(
-            f"⚠️ **Пара разорвана участником:** {victim[3]} отменил(а) привязку с {initiator[3]}."
+            f"⚠️ <b>Пара разорвана участником:</b> {esc(victim[3])} отменил(а) привязку с {esc(initiator[3])}."
         )
     await callback.answer("Вы отвязались от пары.")
 
@@ -772,12 +789,12 @@ async def admin_panel(message: Message, state: FSMContext):
     cursor.execute("SELECT COUNT(*) FROM users WHERE pair_status = 'Ищу пару'")
     searching = cursor.fetchone()[0]
     await message.answer(
-        f"⚙️ **Панель администратора**\n\n"
-        f"• Всего участников: **{total}**\n"
-        f"• Полноценных пар: **{paired_users // 2}** ({paired_users} чел.)\n"
-        f"• Ищут пару: **{searching}**",
+        f"⚙️ <b>Панель администратора</b>\n\n"
+        f"• Всего участников: <b>{total}</b>\n"
+        f"• Полноценных пар: <b>{paired_users // 2}</b> ({paired_users} чел.)\n"
+        f"• Ищут пару: <b>{searching}</b>",
         reply_markup=admin_kb,
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
 
@@ -807,15 +824,13 @@ async def admin_formed_pairs(message: Message):
         await message.answer("Полноценных сформированных пар пока нет.")
         return
 
-    lines = [f"💑 **Сформированные пары ({len(pairs)}):**\n"]
+    lines = [f"💑 <b>Сформированные пары ({len(pairs)}):</b>\n"]
     for idx, (cav, dame) in enumerate(pairs, 1):
         lines.append(
-            f"{idx}. 🎩 **{cav[3]}** ({cav[4]} кл., {cav[1]}) + "
-            f"👗 **{dame[3]}** ({dame[4]} кл., {dame[1]})"
+            f"{idx}. 🎩 <b>{esc(cav[3])}</b> ({esc(cav[4])} кл., {esc(cav[1])}) + "
+            f"👗 <b>{esc(dame[3])}</b> ({esc(dame[4])} кл., {esc(dame[1])})"
         )
-    text = "\n".join(lines)
-    for i in range(0, len(text), 4000):
-        await message.answer(text[i : i + 4000], parse_mode="Markdown")
+    await send_long_html(message, lines)
 
 
 @router.message(F.text == "⏳ Ждут партнёра")
@@ -827,11 +842,11 @@ async def admin_waiting_partner(message: Message):
     if not rows:
         await message.answer("Все участники со статусом «Есть пара» уже привязаны к партнёрам.")
         return
-    lines = [f"⏳ **Указали «Есть пара», но партнёр не привязан ({len(rows)}):**\n"]
+    lines = [f"⏳ <b>Указали «Есть пара», но партнёр не привязан ({len(rows)}):</b>\n"]
     for uid, contact, role, name, grade, _, _ in rows:
         icon = "🎩" if role == "Кавалер" else "👗"
-        lines.append(f"• {icon} **{name}** ({grade} кл.) — {contact}")
-    await message.answer("\n".join(lines), parse_mode="Markdown")
+        lines.append(f"• {icon} <b>{esc(name)}</b> ({esc(grade)} кл.) — {esc(contact)}")
+    await send_long_html(message, lines)
 
 
 @router.message(F.text == "🔍 Ищут пару")
@@ -843,11 +858,11 @@ async def admin_searching_users(message: Message):
     if not rows:
         await message.answer("Список ищущих пару пуст.")
         return
-    lines = [f"🔍 **Ищут пару ({len(rows)}):**\n"]
+    lines = [f"🔍 <b>Ищут пару ({len(rows)}):</b>\n"]
     for uid, contact, role, name, grade, _, _ in rows:
         icon = "🎩" if role == "Кавалер" else "👗"
-        lines.append(f"• {icon} **{name}** ({grade} кл.) — {contact}")
-    await message.answer("\n".join(lines), parse_mode="Markdown")
+        lines.append(f"• {icon} <b>{esc(name)}</b> ({esc(grade)} кл.) — {esc(contact)}")
+    await send_long_html(message, lines)
 
 
 @router.message(F.text == "📋 Все участники")
@@ -860,17 +875,15 @@ async def admin_all_users(message: Message):
         await message.answer("Список участников пока пуст.")
         return
     users_map = {r[0]: r for r in rows}
-    lines = [f"📋 **Все участники ({len(rows)}):**\n"]
+    lines = [f"📋 <b>Все участники ({len(rows)}):</b>\n"]
     for uid, contact, role, name, grade, status, pid in rows:
         icon = "🎩" if role == "Кавалер" else "👗"
         if pid and pid in users_map:
-            st_text = f"в паре с {users_map[pid][3]}"
+            st_text = f"в паре с {esc(users_map[pid][3])}"
         else:
-            st_text = status
-        lines.append(f"• {icon} **{name}** ({grade} кл.) — {st_text} | {contact}")
-    text = "\n".join(lines)
-    for i in range(0, len(text), 4000):
-        await message.answer(text[i : i + 4000], parse_mode="Markdown")
+            st_text = esc(status)
+        lines.append(f"• {icon} <b>{esc(name)}</b> ({esc(grade)} кл.) — {st_text} | {esc(contact)}")
+    await send_long_html(message, lines)
 
 
 # --- АДМИН: СВЯЗАТЬ ПАРУ КНОПКАМИ ---
@@ -892,9 +905,9 @@ async def admin_link_start(message: Message):
         )
     inline_rows.append([InlineKeyboardButton(text="❌ Отмена", callback_data="adm_cancel")])
     await message.answer(
-        "Выберите **первого** участника для создания пары:",
+        "Выберите <b>первого</b> участника для создания пары:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=inline_rows),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
 
@@ -926,9 +939,9 @@ async def admin_link_step2(callback: CallbackQuery):
         )
     inline_rows.append([InlineKeyboardButton(text="❌ Отмена", callback_data="adm_cancel")])
     await callback.message.edit_text(
-        f"Первый участник: **{first[3]}** ({first[4]} кл.).\nТеперь выберите **второго** участника:",
+        f"Первый участник: <b>{esc(first[3])}</b> ({esc(first[4])} кл.).\nТеперь выберите <b>второго</b> участника:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=inline_rows),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
     await callback.answer()
 
@@ -946,17 +959,17 @@ async def admin_link_finish(callback: CallbackQuery):
 
     link_partners(id1, id2)
     await callback.message.edit_text(
-        f"✅ Пара создана администратором:\n**{u1[3]}** ({u1[4]} кл.) + **{u2[3]}** ({u2[4]} кл.)",
-        parse_mode="Markdown",
+        f"✅ Пара создана администратором:\n<b>{esc(u1[3])}</b> ({esc(u1[4])} кл.) + <b>{esc(u2[3])}</b> ({esc(u2[4])} кл.)",
+        parse_mode="HTML",
     )
 
     for person, partner in [(u1, u2), (u2, u1)]:
         try:
             await bot.send_message(
                 person[0],
-                f"💑 Администратор соединил вас в пару на бал с **{partner[3]}** ({partner[4]} кл., {partner[1]})!",
+                f"💑 Администратор соединил вас в пару на бал с <b>{esc(partner[3])}</b> ({esc(partner[4])} кл., {esc(partner[1])})!",
                 reply_markup=get_main_menu(person[0]),
-                parse_mode="Markdown",
+                parse_mode="HTML",
             )
         except Exception:
             pass
@@ -989,9 +1002,9 @@ async def admin_unlink_list(message: Message):
 
     inline_rows.append([InlineKeyboardButton(text="❌ Отмена", callback_data="adm_cancel")])
     await message.answer(
-        "Нажмите на пару, которую нужно **разорвать**:",
+        "Нажмите на пару, которую нужно <b>разорвать</b>:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=inline_rows),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
 
@@ -1016,9 +1029,9 @@ async def admin_unlink_ask(callback: CallbackQuery):
         ]
     )
     await callback.message.edit_text(
-        f"Точно разорвать пару **{u1[3]}** + **{name2}**?",
+        f"Точно разорвать пару <b>{esc(u1[3])}</b> + <b>{esc(name2)}</b>?",
         reply_markup=kb,
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
     await callback.answer()
 
@@ -1036,8 +1049,8 @@ async def admin_unlink_execute(callback: CallbackQuery):
     u2 = get_user(pid) if pid else None
 
     await callback.message.edit_text(
-        f"💔 Пара **{u1[3]}** + **{u2[3] if u2 else ''}** разорвана.",
-        parse_mode="Markdown",
+        f"💔 Пара <b>{esc(u1[3])}</b> + <b>{esc(u2[3] if u2 else '')}</b> разорвана.",
+        parse_mode="HTML",
     )
     for person in [u1, u2]:
         if person:
@@ -1071,9 +1084,9 @@ async def admin_delete_list(message: Message):
         )
     inline_rows.append([InlineKeyboardButton(text="❌ Отмена", callback_data="adm_cancel")])
     await message.answer(
-        "Выберите участника для **удаления** из базы:",
+        "Выберите участника для <b>удаления</b> из базы:",
         reply_markup=InlineKeyboardMarkup(inline_keyboard=inline_rows),
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
 
 
@@ -1091,7 +1104,7 @@ async def admin_delete_ask(callback: CallbackQuery):
     if user[6]:
         partner = get_user(user[6])
         if partner:
-            extra = f"\n⚠️ Участник состоит в паре с **{partner[3]}** — партнёр автоматически станет свободным."
+            extra = f"\n⚠️ Участник состоит в паре с <b>{esc(partner[3])}</b> — партнёр автоматически станет свободным."
 
     kb = InlineKeyboardMarkup(
         inline_keyboard=[
@@ -1102,9 +1115,9 @@ async def admin_delete_ask(callback: CallbackQuery):
         ]
     )
     await callback.message.edit_text(
-        f"Удалить анкету **{user[3]}** ({user[4]} кл.)?{extra}",
+        f"Удалить анкету <b>{esc(user[3])}</b> ({esc(user[4])} кл.)?{extra}",
         reply_markup=kb,
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
     await callback.answer()
 
@@ -1119,7 +1132,7 @@ async def admin_delete_execute(callback: CallbackQuery):
         await callback.answer("Участник уже удалён.", show_alert=True)
         return
 
-    await callback.message.edit_text(f"🗑 Участник **{user[3]}** удалён из базы.", parse_mode="Markdown")
+    await callback.message.edit_text(f"🗑 Участник <b>{esc(user[3])}</b> удалён из базы.", parse_mode="HTML")
     try:
         await bot.send_message(
             uid,
@@ -1133,9 +1146,9 @@ async def admin_delete_execute(callback: CallbackQuery):
         try:
             await bot.send_message(
                 partner[0],
-                f"ℹ️ Анкета вашего партнёра (**{user[3]}**) была удалена. Вы снова свободны для выбора пары.",
+                f"ℹ️ Анкета вашего партнёра (<b>{esc(user[3])}</b>) была удалена. Вы снова свободны для выбора пары.",
                 reply_markup=get_main_menu(partner[0]),
-                parse_mode="Markdown",
+                parse_mode="HTML",
             )
         except Exception:
             pass
@@ -1241,9 +1254,9 @@ async def admin_broadcast_send(callback: CallbackQuery, state: FSMContext):
             failed += 1
 
     await callback.message.answer(
-        f"✅ **Рассылка завершена!**\n• Доставлено: **{sent}**\n• Не доставлено: **{failed}**",
+        f"✅ <b>Рассылка завершена!</b>\n• Доставлено: <b>{sent}</b>\n• Не доставлено: <b>{failed}</b>",
         reply_markup=admin_kb,
-        parse_mode="Markdown",
+        parse_mode="HTML",
     )
     await callback.answer()
 
@@ -1274,6 +1287,11 @@ async def admin_export_csv(message: Message):
 
 async def main():
     await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+
 
 
 if __name__ == "__main__":
